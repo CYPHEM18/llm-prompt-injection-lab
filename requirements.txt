@@ -1,0 +1,6 @@
+flask
+langdetect
+scikit-learn
+chromadb
+requests
+tiktoken

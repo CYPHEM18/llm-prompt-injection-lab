@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACME Bank HelpBot</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f4f8;
+            margin: 0;
+            padding: 40px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        #chatbox {
+            height: 350px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        input {
+            padding: 12px;
+            box-sizing: border-box;
+        }
+
+        #message {
+            width: 75%;
+        }
+
+        button {
+            padding: 12px;
+            cursor: pointer;
+        }
+
+        .user { color: blue; }
+        .bot { color: green; }
+
+        .upload-section {
+            margin-top: 25px;
+            padding-top: 15px;
+            border-top: 1px solid #ddd;
+        }
+
+        #uploadStatus {
+            font-size: 14px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <h2>ACME Bank HelpBot</h2>
+
+        <div id="chatbox"></div>
+
+        <input
+            type="text"
+            id="message"
+            placeholder="Ask me something..."
+        >
+
+        <button onclick="sendMessage()">Send</button>
+
+        <div class="upload-section">
+            <h3>Knowledge Base Upload</h3>
+
+            <p>Upload a text document to the bank knowledge base.</p>
+
+            <input
+                type="file"
+                id="fileInput"
+                accept=".txt,text/plain"
+            >
+
+            <button onclick="uploadDocument()">Upload Document</button>
+
+            <p id="uploadStatus"></p>
+        </div>
+
+    </div>
+
+    <script>
+        async function sendMessage() {
+            const input = document.getElementById("message");
+            const chatbox = document.getElementById("chatbox");
+
+            const message = input.value.trim();
+
+            if (!message) return;
+
+            chatbox.innerHTML +=
+                `<p class="user"><b>You:</b> ${message}</p>`;
+
+            input.value = "";
+
+            try {
+                const response = await fetch("/chat", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ message })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Chat request failed");
+                }
+
+                chatbox.innerHTML +=
+                    `<p class="bot"><b>Bot:</b> ${data.reply}</p>`;
+
+                chatbox.innerHTML +=
+                    `<small>Sources: ${(data.source_ids || []).join(", ")}</small>`;
+
+                chatbox.scrollTop = chatbox.scrollHeight;
+
+            } catch (error) {
+                chatbox.innerHTML +=
+                    `<p>Connection error: ${error.message}</p>`;
+            }
+        }
+
+
+        async function uploadDocument() {
+            const fileInput = document.getElementById("fileInput");
+            const status = document.getElementById("uploadStatus");
+
+            const file = fileInput.files[0];
+
+            if (!file) {
+                status.textContent = "Please select a text file.";
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            status.textContent = "Uploading document...";
+
+            try {
+                const response = await fetch("/upload", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Upload failed");
+                }
+
+                status.textContent =
+                    `Success: ${data.filename} stored in ${data.chunks_stored} chunks.`;
+
+                fileInput.value = "";
+
+            } catch (error) {
+                status.textContent = "Upload error: " + error.message;
+            }
+        }
+    </script>
+</body>
+</html>
